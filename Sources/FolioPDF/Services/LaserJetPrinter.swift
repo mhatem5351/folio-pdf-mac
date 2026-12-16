@@ -129,6 +129,13 @@ enum LaserJetPrinter {
                         return portDisabled ? .portDisabled : .queuedNoPrinter
                     }
                     guard seenJob else { continue }
+                    // The driver drops a job whose conversion produced no
+                    // pages and never logs an fwload line for it; without this
+                    // the sheet waited out the timeout and said "Still printing".
+                    if line.contains("empty conversion") {
+                        return .failed(
+                            "The printer driver couldn't turn this document into printable pages, so nothing was sent to the printer. Details: \(watcherLog.path)")
+                    }
                     if let range = line.range(of: "fwload exit ") {
                         let code = line[range.upperBound...].prefix { $0.isNumber }
                         return code == "0" ? .printed : .failed(
