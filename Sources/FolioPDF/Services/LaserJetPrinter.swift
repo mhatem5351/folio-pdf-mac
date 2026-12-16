@@ -141,7 +141,12 @@ enum LaserJetPrinter {
                         return code == "0" ? .printed : .failed(
                             "The printer didn't accept the job (code \(code)), so nothing was printed. The job is saved: unplug and replug the printer (or turn it off and on), and you'll be asked whether to print it again. Details: \(watcherLog.path)")
                     }
-                    if line.contains("ERROR") { return .failed(String(line).trimmingCharacters(in: .whitespaces)) }
+                    // Only the watcher's own "ERROR: …" lines are final. fwload's
+                    // USB diagnostics ("bulk_transfer: LIBUSB_ERROR_TIMEOUT …")
+                    // can precede a retry that succeeds; its "fwload exit" line
+                    // above is the job's result.
+                    let trimmed = line.trimmingCharacters(in: .whitespaces)
+                    if trimmed.hasPrefix("ERROR:") { return .failed(trimmed) }
                 }
             }
             Thread.sleep(forTimeInterval: 0.5)
